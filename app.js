@@ -612,7 +612,7 @@ function construirMensajeWhatsapp(esParaCliente) {
     totalSueltas += item.unidades;
     totalGeneralUnidades += item.totalUnidades;
     totalSugerido += item.sugerido;
-    return `• ${item.codigo} | ${item.nombre}\n  Inv: ${item.pacas} cajas (embalaje x${item.embalaje}) + ${item.unidades} unid = ${item.totalUnidades} unid. | *Sugerido: ${item.sugerido}*`;
+    return `• ${item.nombre}\n  Inv: ${item.pacas} cajas + ${item.unidades} unid = *${item.totalUnidades} unid.* | *Sugerido: ${item.sugerido}*`;
   });
 
   const titulo = esParaCliente
@@ -635,7 +635,7 @@ function construirMensajeWhatsapp(esParaCliente) {
     `*Referencias activas:* ${activos.length}`,
     `*Total Pacas/Cajas:* ${totalPacas}`,
     `*Total Unidades sueltas:* ${totalSueltas}`,
-    `*TOTAL INVENTARIO UNID.:* ${totalGeneralUnidades}`,
+    `*TOTAL INVENTARIO UNID.:* *${totalGeneralUnidades}*`,
     `*TOTAL SUGERIDO:* ${totalSugerido}`
   ];
 
