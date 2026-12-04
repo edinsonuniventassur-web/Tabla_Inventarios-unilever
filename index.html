@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventario en Bodegas</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Inventario en Bodegas</h1>
+    <p>Control de existencias por pacas / cajas y unidades</p>
+  </header>
+
+  <main class="container">
+    <!-- Controles de búsqueda y filtro -->
+    <section class="controls">
+      <input
+        type="search"
+        id="buscador"
+        placeholder="Buscar por código o producto..."
+        autocomplete="off"
+      />
+
+      <select id="filtroCategoria">
+        <option value="TODAS">Todas las categorías</option>
+        <option value="Alimentos">Alimentos</option>
+        <option value="Personales y Cabello">Personales y Cabello</option>
+        <option value="Aseo">Aseo</option>
+      </select>
+
+      <button type="button" id="btnLimpiar" class="btn-secundario">
+        Limpiar conteo
+      </button>
+    </section>
+
+    <!-- Resumen rápido en tiempo real -->
+    <section class="resumen-cards">
+      <div class="card">
+        <span class="card-label">Referencias contadas</span>
+        <strong id="totalReferencias">0</strong>
+      </div>
+      <div class="card">
+        <span class="card-label">Total Pacas / Cajas</span>
+        <strong id="totalPacas">0</strong>
+      </div>
+      <div class="card">
+        <span class="card-label">Total Unidades sueltas</span>
+        <strong id="totalUnidades">0</strong>
+      </div>
+    </section>
+
+    <!-- Tabla principal -->
+    <section class="table-wrapper">
+      <table id="tablaInventario">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Producto</th>
+            <th>Categoría</th>
+            <th>Emb.</th>
+            <th>Pacas / Cajas</th>
+            <th>Unidades</th>
+            <th>Total Unid.</th>
+          </tr>
+        </thead>
+        <tbody id="cuerpoTabla">
+          <!-- Se llena dinámicamente desde app.js -->
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="4" class="tfoot-label">TOTAL GENERAL VISIBLE</td>
+            <td id="footPacas">0</td>
+            <td id="footUnidades">0</td>
+            <td id="footTotalUnidades">0</td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
