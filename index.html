@@ -3,17 +3,48 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Inventario en Bodegas</title>
+  <title>Inventario en Bodegas - Univentas del Caquetá</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
+    <div class="topbar-badge">UNIVENTAS DEL CAQUETÁ - UNILEVER</div>
     <h1>Inventario en Bodegas</h1>
-    <p>Control de existencias por pacas / cajas y unidades</p>
+    <p>Asesor: <strong>Edinson Andres polo</strong> · Zona: <strong>Sur</strong></p>
   </header>
 
   <main class="container">
-    <!-- Controles de búsqueda y filtro -->
+    <!-- Portada de datos del inventario -->
+    <section class="portada-box" aria-label="Datos de portada del inventario">
+      <div class="portada-header">
+        <span>Datos del levantamiento</span>
+        <span id="fechaActual" class="fecha-pill"></span>
+      </div>
+
+      <div class="portada-grid">
+        <div class="campo-portada">
+          <label for="nombreNegocio">Nombre del negocio</label>
+          <input
+            type="text"
+            id="nombreNegocio"
+            placeholder="Ej. Autoservicio / Bodega / Tienda..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="campo-portada">
+          <label for="nombreBodeguero">Bodeguero o jefe de sección que inventaría</label>
+          <input
+            type="text"
+            id="nombreBodeguero"
+            placeholder="Nombre de quien realiza el conteo..."
+            autocomplete="off"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- Controles de búsqueda, filtro y acciones -->
     <section class="controls">
       <input
         type="search"
@@ -29,9 +60,19 @@
         <option value="Aseo">Aseo</option>
       </select>
 
-      <button type="button" id="btnLimpiar" class="btn-secundario">
-        Limpiar conteo
-      </button>
+      <div class="acciones-group">
+        <button type="button" id="btnWhatsapp" class="btn-whatsapp">
+          Enviar WhatsApp
+        </button>
+
+        <button type="button" id="btnExcel" class="btn-excel">
+          Exportar Excel
+        </button>
+
+        <button type="button" id="btnLimpiar" class="btn-secundario">
+          Limpiar conteo
+        </button>
+      </div>
     </section>
 
     <!-- Resumen rápido en tiempo real -->
