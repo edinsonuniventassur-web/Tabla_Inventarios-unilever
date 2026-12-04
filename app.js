@@ -371,6 +371,7 @@ const EMPRESA = "UNIVENTAS DEL CAQUETÁ - UNILEVER";
 const ASESOR = "Edinson Andres polo";
 const ZONA = "Sur";
 const WHATSAPP_UNIVENTAS = "573228103836";
+const LIMITE_CHARS_FRAGMENTO = 3200;
 
 const STORAGE_KEY = "inventario_bodega_v4";
 const PORTADA_KEY = "inventario_bodega_portada_v4";
@@ -591,7 +592,7 @@ function actualizarTotalesGlobales() {
   if (elSug) elSug.textContent = globalSugerido;
 }
 
-function construirMensajeWhatsapp(esParaCliente) {
+function construirFragmentosWhatsapp(esParaCliente) {
   const activos = obtenerItemsActivos();
   if (activos.length === 0) {
     alert("Primero ingresa inventario o sugerido en al menos una referencia.");
@@ -619,15 +620,14 @@ function construirMensajeWhatsapp(esParaCliente) {
     ? `*COPIA DE INVENTARIO Y SUGERIDO - CLIENTE*`
     : `*INVENTARIO Y SUGERIDO EN BODEGA*`;
 
-  const encabezado = [
+  const encabezadoBase = [
     titulo,
     `*Empresa:* ${EMPRESA}`,
     `*Asesor:* ${ASESOR}`,
     `*Zona:* ${ZONA}`,
     `*Negocio:* ${negocio}`,
     `*Bodeguero / Jefe de sección:* ${bodeguero}`,
-    `*Fecha:* ${fecha}`,
-    `----------------------------`
+    `*Fecha:* ${fecha}`
   ];
 
   const pie = [
@@ -637,27 +637,84 @@ function construirMensajeWhatsapp(esParaCliente) {
     `*Total Unidades sueltas:* ${totalSueltas}`,
     `*TOTAL INVENTARIO UNID.:* *${totalGeneralUnidades}*`,
     `*TOTAL SUGERIDO:* ${totalSugerido}`
-  ];
+  ].join("\n");
 
-  let mensaje = [...encabezado, ...lineasDetalle, ...pie].join("\n");
+  const gruposLineas = [];
+  let grupoActual = [];
+  let longitudActual = encabezadoBase.join("\n").length + 60;
 
-  if (mensaje.length > 3500) {
-    const recortado = lineasDetalle.slice(0, 38);
-    mensaje = [
-      ...encabezado,
-      ...recortado,
-      `... (${lineasDetalle.length - 38} referencias más — ver Excel completo)`,
-      ...pie
-    ].join("\n");
+  lineasDetalle.forEach((linea) => {
+    const extra = linea.length + 1;
+    if (grupoActual.length > 0 && longitudActual + extra > LIMITE_CHARS_FRAGMENTO) {
+      gruposLineas.push(grupoActual);
+      grupoActual = [linea];
+      longitudActual = encabezadoBase.join("\n").length + 60 + extra;
+    } else {
+      grupoActual.push(linea);
+      longitudActual += extra;
+    }
+  });
+
+  if (grupoActual.length > 0) {
+    gruposLineas.push(grupoActual);
   }
 
-  return mensaje;
+  const totalPartes = gruposLineas.length;
+
+  return gruposLineas.map((bloque, idx) => {
+    const parteNum = idx + 1;
+    const etiquetaParte = totalPartes > 1 ? `*Parte ${parteNum} de ${totalPartes}*` : null;
+    const enc = [
+      ...encabezadoBase,
+      ...(etiquetaParte ? [etiquetaParte] : []),
+      `----------------------------`
+    ].join("\n");
+
+    const cierre =
+      parteNum === totalPartes
+        ? pie
+        : `----------------------------\n*Continúa en Parte ${parteNum + 1} de ${totalPartes}...*`;
+
+    return [enc, ...bloque, cierre].join("\n");
+  });
+}
+
+function despacharFragmentosWhatsapp(telefonoDestino, fragmentos) {
+  if (!fragmentos || fragmentos.length === 0) return;
+
+  if (fragmentos.length === 1) {
+    window.location.href = `https://wa.me/${telefonoDestino}?text=${encodeURIComponent(fragmentos[0])}`;
+    return;
+  }
+
+  alert(
+    `El inventario es extenso y se dividió en ${fragmentos.length} partes para WhatsApp. Se abrirá la Parte 1; al volver aquí podrás enviar las siguientes partes.`
+  );
+
+  let indice = 0;
+  const enviarSiguiente = () => {
+    const url = `https://wa.me/${telefonoDestino}?text=${encodeURIComponent(fragmentos[indice])}`;
+    indice += 1;
+
+    if (indice < fragmentos.length) {
+      window.open(url, "_blank");
+      setTimeout(() => {
+        if (confirm(`¿Deseas abrir la Parte ${indice + 1} de ${fragmentos.length} ahora?`)) {
+          enviarSiguiente();
+        }
+      }, 600);
+    } else {
+      window.location.href = url;
+    }
+  };
+
+  enviarSiguiente();
 }
 
 function enviarWhatsappUniventas() {
-  const mensaje = construirMensajeWhatsapp(false);
-  if (!mensaje) return;
-  window.location.href = `https://wa.me/${WHATSAPP_UNIVENTAS}?text=${encodeURIComponent(mensaje)}`;
+  const fragmentos = construirFragmentosWhatsapp(false);
+  if (!fragmentos) return;
+  despacharFragmentosWhatsapp(WHATSAPP_UNIVENTAS, fragmentos);
 }
 
 function enviarWhatsappCliente() {
@@ -670,9 +727,9 @@ function enviarWhatsappCliente() {
     return;
   }
 
-  const mensaje = construirMensajeWhatsapp(true);
-  if (!mensaje) return;
-  window.location.href = `https://wa.me/${numeroLimpio}?text=${encodeURIComponent(mensaje)}`;
+  const fragmentos = construirFragmentosWhatsapp(true);
+  if (!fragmentos) return;
+  despacharFragmentosWhatsapp(numeroLimpio, fragmentos);
 }
 
 function escaparCsv(valor) {
