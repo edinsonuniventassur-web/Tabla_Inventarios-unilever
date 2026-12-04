@@ -367,6 +367,21 @@ const catalogoProductos = [
   { codigo: "ASE-072", nombre: "Fab Multiusos Jabón Barra Limón 300g", categoria: "Aseo", embalaje: 48 }
 ];
 
+const CLIENTES_INICIALES = [
+  "JUAN DAVID LOPEZ PARRA",
+  "JESUS JHONATAN DIAZ CONTRERAS",
+  "ALBA LUZ QUIROGA DIAZ",
+  "ANGELA TRUJILLO RODRGUEZ",
+  "NESTOR IVAN LOPEZ CUAITARILLA",
+  "LISVEN JULIANA MORA",
+  "LOURDEZ GUZMAN ALZATE",
+  "EMILSE MEDINA GUZMAN GUZMAN",
+  "JHON JAIRO CANON CORREDOR",
+  "MARTHA LUCIA TRIANA ROJAS",
+  "NELFFIS SANTOS YATE",
+  "GRISELDA CUELLAR"
+];
+
 const EMPRESA = "UNIVENTAS DEL CAQUETÁ - UNILEVER";
 const ASESOR = "Edinson Andres polo";
 const ZONA = "Sur";
@@ -375,9 +390,22 @@ const LIMITE_CHARS_FRAGMENTO = 3200;
 
 const STORAGE_KEY = "inventario_bodega_v4";
 const PORTADA_KEY = "inventario_bodega_portada_v4";
+const STOCKS_CLIENTES_KEY = "inventario_bodega_stocks_clientes_v1";
+const CLIENTES_LISTA_KEY = "inventario_bodega_clientes_lista_v1";
 
 let conteo = {};
 let datosPortada = { negocio: "", bodeguero: "", telCliente: "" };
+let stocksPorCliente = {};
+let clientesRegistrados = [...CLIENTES_INICIALES];
+
+function normalizarClaveCliente(nombre) {
+  return String(nombre || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 try {
   conteo = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
@@ -386,9 +414,16 @@ try {
     bodeguero: "",
     telCliente: ""
   };
+  stocksPorCliente = JSON.parse(localStorage.getItem(STOCKS_CLIENTES_KEY)) || {};
+  const guardadosClientes = JSON.parse(localStorage.getItem(CLIENTES_LISTA_KEY));
+  if (Array.isArray(guardadosClientes) && guardadosClientes.length > 0) {
+    clientesRegistrados = Array.from(new Set([...CLIENTES_INICIALES, ...guardadosClientes]));
+  }
 } catch (err) {
   conteo = {};
   datosPortada = { negocio: "", bodeguero: "", telCliente: "" };
+  stocksPorCliente = {};
+  clientesRegistrados = [...CLIENTES_INICIALES];
 }
 
 const listaInventario = document.getElementById("listaInventario");
@@ -403,6 +438,124 @@ const inputNegocio = document.getElementById("nombreNegocio");
 const inputBodeguero = document.getElementById("nombreBodeguero");
 const inputTelCliente = document.getElementById("whatsappCliente");
 const fechaActualEl = document.getElementById("fechaActual");
+
+function guardarStocksClientes() {
+  try {
+    localStorage.setItem(STOCKS_CLIENTES_KEY, JSON.stringify(stocksPorCliente));
+    localStorage.setItem(CLIENTES_LISTA_KEY, JSON.stringify(clientesRegistrados));
+  } catch (e) {}
+}
+
+function registrarClienteSiNoExiste(nombreRaw) {
+  const limpio = String(nombreRaw || "").trim();
+  if (!limpio) return;
+  const clave = normalizarClaveCliente(limpio);
+  const yaExiste = clientesRegistrados.some((c) => normalizarClaveCliente(c) === clave);
+  if (!yaExiste) {
+    clientesRegistrados.push(limpio);
+    guardarStocksClientes();
+    poblarDatalistClientes();
+  }
+}
+
+function obtenerStockConfigurado(codigo) {
+  const nombreNegocio = inputNegocio ? inputNegocio.value.trim() : "";
+  const clave = normalizarClaveCliente(nombreNegocio);
+  if (!clave || !stocksPorCliente[clave]) return 0;
+  return Math.max(0, Number(stocksPorCliente[clave][codigo]) || 0);
+}
+
+function establecerStockConfigurado(codigo, valorStock) {
+  const nombreNegocio = inputNegocio ? inputNegocio.value.trim() : "";
+  const clave = normalizarClaveCliente(nombreNegocio);
+  if (!clave) return;
+
+  registrarClienteSiNoExiste(nombreNegocio);
+  if (!stocksPorCliente[clave]) {
+    stocksPorCliente[clave] = {};
+  }
+
+  const limpio = Math.max(0, parseInt(valorStock, 10) || 0);
+  if (limpio > 0) {
+    stocksPorCliente[clave][codigo] = limpio;
+  } else {
+    delete stocksPorCliente[clave][codigo];
+  }
+  guardarStocksClientes();
+}
+
+function calcularSugeridoAutomatico(stockMeta, totalUnidades) {
+  const meta = Math.max(0, Number(stockMeta) || 0);
+  if (meta <= 0) return 0;
+  return Math.max(0, meta - (Number(totalUnidades) || 0));
+}
+
+function actualizarIndicadorPerfilCliente() {
+  if (!inputNegocio) return;
+  let badge = document.getElementById("estadoPerfilStock");
+  if (!badge) {
+    badge = document.createElement("div");
+    badge.id = "estadoPerfilStock";
+    badge.style.cssText =
+      "margin-top:6px;padding:6px 10px;border-radius:8px;font-size:12px;background:#eef6ff;color:#14467a;border:1px solid #c6e0fc;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
+    inputNegocio.insertAdjacentElement("afterend", badge);
+  }
+
+  const nombre = inputNegocio.value.trim();
+  const clave = normalizarClaveCliente(nombre);
+  if (!clave) {
+    badge.innerHTML = `<span>Stock por cliente: escribe o elige un cliente (${clientesRegistrados.length} registrados) para armar o cargar su stock.</span>`;
+    return;
+  }
+
+  const mapa = stocksPorCliente[clave] || {};
+  const refsConStock = Object.keys(mapa).filter((k) => Number(mapa[k]) > 0).length;
+  const coincideRegistrado = clientesRegistrados.some((c) => normalizarClaveCliente(c) === clave);
+
+  if (refsConStock > 0) {
+    badge.innerHTML = `<span><strong>Stock activo:</strong> ${nombre} (${refsConStock} referencias con stock cargado)</span><button type="button" id="btnRespaldarStocks" style="border:none;background:#14467a;color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;">Respaldar stocks</button>`;
+  } else if (coincideRegistrado) {
+    badge.innerHTML = `<span><strong>Cliente registrado:</strong> ${nombre} — ingresa el <strong>Stock</strong> al tomar el pedido y quedará guardado.</span><button type="button" id="btnRespaldarStocks" style="border:none;background:#14467a;color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;">Respaldar stocks</button>`;
+  } else {
+    badge.innerHTML = `<span><strong>Nuevo negocio:</strong> ${nombre} — al definir su <strong>Stock</strong> quedará guardado para próximas visitas.</span><button type="button" id="btnRespaldarStocks" style="border:none;background:#14467a;color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;">Respaldar stocks</button>`;
+  }
+
+  const btnRespaldo = document.getElementById("btnRespaldarStocks");
+  if (btnRespaldo) {
+    btnRespaldo.addEventListener("click", respaldarStocksClientes);
+  }
+}
+
+function respaldarStocksClientes() {
+  const payload = {
+    exportadoEn: new Date().toISOString(),
+    clientes: clientesRegistrados,
+    stocksPorCliente
+  };
+  const texto = JSON.stringify(payload, null, 2);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(texto).then(
+      () => alert("Respaldo de stocks copiado al portapapeles. Pégalo en una nota o archivo para guardarlo."),
+      () => prompt("Copia este respaldo de stocks:", texto)
+    );
+  } else {
+    prompt("Copia este respaldo de stocks:", texto);
+  }
+}
+
+function poblarDatalistClientes() {
+  if (!inputNegocio) return;
+  let dl = document.getElementById("listaClientesSugeridos");
+  if (!dl) {
+    dl = document.createElement("datalist");
+    dl.id = "listaClientesSugeridos";
+    document.body.appendChild(dl);
+  }
+  inputNegocio.setAttribute("list", "listaClientesSugeridos");
+  dl.innerHTML = clientesRegistrados
+    .map((nombre) => `<option value="${nombre.replace(/"/g, "&quot;")}"></option>`)
+    .join("");
+}
 
 function obtenerFechaTexto() {
   return new Date().toLocaleString("es-CO", {
@@ -420,10 +573,12 @@ function normalizarTelefonoColombia(raw) {
 }
 
 function inicializarPortada() {
+  poblarDatalistClientes();
   if (fechaActualEl) fechaActualEl.textContent = obtenerFechaTexto();
   if (inputNegocio) inputNegocio.value = datosPortada.negocio || "";
   if (inputBodeguero) inputBodeguero.value = datosPortada.bodeguero || "";
   if (inputTelCliente) inputTelCliente.value = datosPortada.telCliente || "";
+  actualizarIndicadorPerfilCliente();
 
   const guardarPortada = () => {
     datosPortada = {
@@ -434,9 +589,22 @@ function inicializarPortada() {
     try {
       localStorage.setItem(PORTADA_KEY, JSON.stringify(datosPortada));
     } catch (e) {}
+    actualizarIndicadorPerfilCliente();
   };
 
-  if (inputNegocio) inputNegocio.addEventListener("input", guardarPortada);
+  if (inputNegocio) {
+    inputNegocio.addEventListener("input", () => {
+      guardarPortada();
+      renderizarLista();
+    });
+    inputNegocio.addEventListener("change", () => {
+      if (inputNegocio.value.trim()) {
+        registrarClienteSiNoExiste(inputNegocio.value.trim());
+      }
+      guardarPortada();
+      renderizarLista();
+    });
+  }
   if (inputBodeguero) inputBodeguero.addEventListener("input", guardarPortada);
   if (inputTelCliente) inputTelCliente.addEventListener("input", guardarPortada);
 }
@@ -452,18 +620,20 @@ function obtenerCantidad(codigo) {
   return {
     pacas: Number(reg.pacas) || 0,
     unidades: Number(reg.unidades) || 0,
-    sugerido: Number(reg.sugerido) || 0
+    sugerido: Number(reg.sugerido) || 0,
+    sugeridoManual: Boolean(reg.sugeridoManual)
   };
 }
 
-function tieneActividad(cant) {
-  return cant.pacas > 0 || cant.unidades > 0 || cant.sugerido > 0;
+function tieneActividad(cant, stockMeta = 0) {
+  return cant.pacas > 0 || cant.unidades > 0 || cant.sugerido > 0 || stockMeta > 0;
 }
 
 function obtenerItemsActivos() {
   const items = [];
   catalogoProductos.forEach((prod) => {
     const { pacas, unidades, sugerido } = obtenerCantidad(prod.codigo);
+    const stockMeta = obtenerStockConfigurado(prod.codigo);
     const totalUnidades = pacas * prod.embalaje + unidades;
     if (pacas > 0 || unidades > 0 || sugerido > 0) {
       items.push({
@@ -471,6 +641,7 @@ function obtenerItemsActivos() {
         pacas,
         unidades,
         totalUnidades,
+        stockMeta,
         sugerido
       });
     }
@@ -485,12 +656,13 @@ function renderizarLista() {
 
   const filtrados = catalogoProductos.filter((prod) => {
     const cant = obtenerCantidad(prod.codigo);
+    const stockMeta = obtenerStockConfigurado(prod.codigo);
     const coincideTexto =
       prod.codigo.toLowerCase().includes(texto) ||
       prod.nombre.toLowerCase().includes(texto);
     const coincideCategoria =
       catSeleccionada === "TODAS" || prod.categoria === catSeleccionada;
-    const coincideContado = !filtrarSoloContados || tieneActividad(cant);
+    const coincideContado = !filtrarSoloContados || tieneActividad(cant, stockMeta);
     return coincideTexto && coincideCategoria && coincideContado;
   });
 
@@ -500,9 +672,16 @@ function renderizarLista() {
   listaInventario.innerHTML = "";
 
   filtrados.forEach((prod) => {
-    const { pacas, unidades, sugerido } = obtenerCantidad(prod.codigo);
-    const totalUnidadesFila = pacas * prod.embalaje + unidades;
-    const activa = totalUnidadesFila > 0 || sugerido > 0;
+    const cant = obtenerCantidad(prod.codigo);
+    const stockMeta = obtenerStockConfigurado(prod.codigo);
+    const totalUnidadesFila = cant.pacas * prod.embalaje + cant.unidades;
+
+    let sugeridoVisible = cant.sugerido;
+    if (stockMeta > 0 && !cant.sugeridoManual) {
+      sugeridoVisible = calcularSugeridoAutomatico(stockMeta, totalUnidadesFila);
+    }
+
+    const activa = totalUnidadesFila > 0 || sugeridoVisible > 0 || stockMeta > 0;
 
     const card = document.createElement("article");
     card.className = "prod-card" + (activa ? " con-stock" : "");
@@ -524,7 +703,7 @@ function renderizarLista() {
             class="qty-input"
             data-codigo="${prod.codigo}"
             data-tipo="pacas"
-            value="${pacas || ""}"
+            value="${cant.pacas || ""}"
             placeholder="0"
           />
         </div>
@@ -538,13 +717,27 @@ function renderizarLista() {
             class="qty-input"
             data-codigo="${prod.codigo}"
             data-tipo="unidades"
-            value="${unidades || ""}"
+            value="${cant.unidades || ""}"
             placeholder="0"
           />
         </div>
         <div class="total-box">
           <span>Total Unid.</span>
           <strong id="total-${prod.codigo}">${totalUnidadesFila}</strong>
+        </div>
+        <div class="input-box stock-box">
+          <label for="stock-${prod.codigo}">Stock</label>
+          <input
+            type="number"
+            min="0"
+            inputmode="numeric"
+            id="stock-${prod.codigo}"
+            class="stock-input"
+            data-codigo="${prod.codigo}"
+            data-tipo="stock"
+            value="${stockMeta || ""}"
+            placeholder="0"
+          />
         </div>
         <div class="input-box sugerido-box">
           <label for="sug-${prod.codigo}">Sugerido</label>
@@ -556,7 +749,7 @@ function renderizarLista() {
             class="sug-input"
             data-codigo="${prod.codigo}"
             data-tipo="sugerido"
-            value="${sugerido || ""}"
+            value="${sugeridoVisible || ""}"
             placeholder="0"
           />
         </div>
@@ -771,6 +964,7 @@ function exportarAExcel() {
       escaparCsv("Pacas / Cajas"),
       escaparCsv("Unidades"),
       escaparCsv("Total Unidades"),
+      escaparCsv("Stock"),
       escaparCsv("Sugerido")
     ]
   ];
@@ -788,6 +982,7 @@ function exportarAExcel() {
       escaparCsv(item.pacas),
       escaparCsv(item.unidades),
       escaparCsv(item.totalUnidades),
+      escaparCsv(item.stockMeta),
       escaparCsv(item.sugerido)
     ]);
   });
@@ -801,6 +996,7 @@ function exportarAExcel() {
     escaparCsv(totalPacas),
     escaparCsv(totalSueltas),
     escaparCsv(totalGeneral),
+    escaparCsv(""),
     escaparCsv(totalSugerido)
   ]);
 
@@ -829,35 +1025,91 @@ function exportarAExcel() {
 }
 
 listaInventario.addEventListener("input", (e) => {
-  if (!e.target.classList.contains("qty-input") && !e.target.classList.contains("sug-input")) {
+  const esQty = e.target.classList.contains("qty-input");
+  const esStock = e.target.classList.contains("stock-input");
+  const esSug = e.target.classList.contains("sug-input");
+  if (!esQty && !esStock && !esSug) return;
+
+  const codigo = e.target.dataset.codigo;
+  const valor = Math.max(0, parseInt(e.target.value, 10) || 0);
+  const prod = catalogoProductos.find((p) => p.codigo === codigo);
+  if (!prod) return;
+
+  if (esStock) {
+    if (!inputNegocio || !inputNegocio.value.trim()) {
+      alert("Primero escribe o selecciona el nombre del negocio para guardar su Stock.");
+      e.target.value = "";
+      if (inputNegocio) inputNegocio.focus();
+      return;
+    }
+
+    establecerStockConfigurado(codigo, valor);
+    actualizarIndicadorPerfilCliente();
+
+    const actual = obtenerCantidad(codigo);
+    const totalFila = actual.pacas * prod.embalaje + actual.unidades;
+    const inputSug = document.getElementById(`sug-${codigo}`);
+
+    if (valor > 0) {
+      const nuevoSug = calcularSugeridoAutomatico(valor, totalFila);
+      conteo[codigo] = {
+        ...(conteo[codigo] || { pacas: 0, unidades: 0 }),
+        sugerido: nuevoSug,
+        sugeridoManual: false
+      };
+      if (inputSug) inputSug.value = nuevoSug || "";
+    } else if (conteo[codigo]) {
+      conteo[codigo].sugeridoManual = false;
+    }
+
+    guardarEstado();
+    const tarjeta = e.target.closest(".prod-card");
+    const sugActual = conteo[codigo] ? conteo[codigo].sugerido : 0;
+    if (tarjeta) {
+      tarjeta.classList.toggle("con-stock", totalFila > 0 || sugActual > 0 || valor > 0);
+    }
+    actualizarTotalesGlobales();
     return;
   }
 
-  const codigo = e.target.dataset.codigo;
   const tipo = e.target.dataset.tipo;
-  const valor = Math.max(0, parseInt(e.target.value, 10) || 0);
-
   if (!conteo[codigo]) {
-    conteo[codigo] = { pacas: 0, unidades: 0, sugerido: 0 };
+    conteo[codigo] = { pacas: 0, unidades: 0, sugerido: 0, sugeridoManual: false };
   }
-  conteo[codigo][tipo] = valor;
+
+  if (esSug) {
+    conteo[codigo].sugerido = valor;
+    conteo[codigo].sugeridoManual = true;
+  } else {
+    conteo[codigo][tipo] = valor;
+    const stockMeta = obtenerStockConfigurado(codigo);
+    const totalFila =
+      (Number(conteo[codigo].pacas) || 0) * prod.embalaje +
+      (Number(conteo[codigo].unidades) || 0);
+
+    const celdaTotal = document.getElementById(`total-${codigo}`);
+    if (celdaTotal) celdaTotal.textContent = totalFila;
+
+    if (stockMeta > 0 && !conteo[codigo].sugeridoManual) {
+      const nuevoSug = calcularSugeridoAutomatico(stockMeta, totalFila);
+      conteo[codigo].sugerido = nuevoSug;
+      const inputSug = document.getElementById(`sug-${codigo}`);
+      if (inputSug) inputSug.value = nuevoSug || "";
+    }
+  }
 
   const actual = obtenerCantidad(codigo);
-  if (!tieneActividad(actual)) {
+  const stockMeta = obtenerStockConfigurado(codigo);
+  if (!tieneActividad(actual, 0)) {
     delete conteo[codigo];
   }
 
   guardarEstado();
 
-  const prod = catalogoProductos.find((p) => p.codigo === codigo);
   const totalFila = actual.pacas * prod.embalaje + actual.unidades;
-
-  const celdaTotal = document.getElementById(`total-${codigo}`);
-  if (celdaTotal) celdaTotal.textContent = totalFila;
-
   const tarjeta = e.target.closest(".prod-card");
   if (tarjeta) {
-    tarjeta.classList.toggle("con-stock", totalFila > 0 || actual.sugerido > 0);
+    tarjeta.classList.toggle("con-stock", totalFila > 0 || actual.sugerido > 0 || stockMeta > 0);
   }
 
   actualizarTotalesGlobales();
@@ -872,7 +1124,7 @@ if (btnExcel) btnExcel.addEventListener("click", exportarAExcel);
 
 if (btnLimpiar) {
   btnLimpiar.addEventListener("click", () => {
-    if (!confirm("¿Seguro que deseas borrar todo el conteo y sugerido guardado?")) return;
+    if (!confirm("¿Seguro que deseas borrar el conteo y sugerido de esta visita? (El Stock guardado del cliente se conserva)")) return;
     conteo = {};
     guardarEstado();
     renderizarLista();
