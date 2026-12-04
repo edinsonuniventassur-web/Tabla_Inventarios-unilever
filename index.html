@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Inventario en Bodegas - Univentas del Caquetá</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>Inventario y Sugerido - Univentas del Caquetá</title>
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-badge">UNIVENTAS DEL CAQUETÁ - UNILEVER</div>
-    <h1>Inventario en Bodegas</h1>
+    <h1>Inventario y Sugerido en Bodegas</h1>
     <p>Asesor: <strong>Edinson Andres polo</strong> · Zona: <strong>Sur</strong></p>
   </header>
 
@@ -41,6 +41,17 @@
             autocomplete="off"
           />
         </div>
+
+        <div class="campo-portada">
+          <label for="whatsappCliente">WhatsApp del cliente (para copia)</label>
+          <input
+            type="tel"
+            id="whatsappCliente"
+            inputmode="tel"
+            placeholder="Ej. 3101234567 o 573101234567"
+            autocomplete="off"
+          />
+        </div>
       </div>
     </section>
 
@@ -49,7 +60,7 @@
       <input
         type="search"
         id="buscador"
-        placeholder="Buscar por código o producto..."
+        placeholder="Buscar por código, marca o presentación..."
         autocomplete="off"
       />
 
@@ -60,9 +71,18 @@
         <option value="Aseo">Aseo</option>
       </select>
 
+      <label class="filtro-check">
+        <input type="checkbox" id="soloContados" />
+        <span>Ver solo productos con inventario o sugerido</span>
+      </label>
+
       <div class="acciones-group">
         <button type="button" id="btnWhatsapp" class="btn-whatsapp">
-          Enviar WhatsApp
+          WhatsApp Univentas
+        </button>
+
+        <button type="button" id="btnWhatsappCliente" class="btn-cliente">
+          WhatsApp Cliente
         </button>
 
         <button type="button" id="btnExcel" class="btn-excel">
@@ -78,7 +98,7 @@
     <!-- Resumen rápido en tiempo real -->
     <section class="resumen-cards">
       <div class="card">
-        <span class="card-label">Referencias contadas</span>
+        <span class="card-label">Referencias activas</span>
         <strong id="totalReferencias">0</strong>
       </div>
       <div class="card">
@@ -89,37 +109,23 @@
         <span class="card-label">Total Unidades sueltas</span>
         <strong id="totalUnidades">0</strong>
       </div>
+      <div class="card">
+        <span class="card-label">Total Sugerido</span>
+        <strong id="totalSugerido">0</strong>
+      </div>
     </section>
 
-    <!-- Tabla principal -->
-    <section class="table-wrapper">
-      <table id="tablaInventario">
-        <thead>
-          <tr>
-            <th>Código</th>
-            <th>Producto</th>
-            <th>Categoría</th>
-            <th>Emb.</th>
-            <th>Pacas / Cajas</th>
-            <th>Unidades</th>
-            <th>Total Unid.</th>
-          </tr>
-        </thead>
-        <tbody id="cuerpoTabla">
-          <!-- Se llena dinámicamente desde app.js -->
-        </tbody>
-        <tfoot>
-          <tr>
-            <td colspan="4" class="tfoot-label">TOTAL GENERAL VISIBLE</td>
-            <td id="footPacas">0</td>
-            <td id="footUnidades">0</td>
-            <td id="footTotalUnidades">0</td>
-          </tr>
-        </tfoot>
-      </table>
+    <!-- Contador de referencias visibles -->
+    <div class="barra-info">
+      Mostrando <strong id="contadorVisibles">0</strong> referencias individuales
+    </div>
+
+    <!-- Lista de tarjetas de inventario -->
+    <section id="listaInventario" class="inventario-grid" aria-label="Lista de productos para inventario">
+      <!-- Se llena dinámicamente desde app.js -->
     </section>
   </main>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
