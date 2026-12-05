@@ -387,6 +387,7 @@ const ASESOR = "Edinson Andres polo";
 const ZONA = "Sur";
 const WHATSAPP_UNIVENTAS = "573228103836";
 const LIMITE_CHARS_FRAGMENTO = 3200;
+const CLAVE_STOCK_SEGURIDAD = "930201";
 
 const STORAGE_KEY = "inventario_bodega_v4";
 const PORTADA_KEY = "inventario_bodega_portada_v4";
@@ -397,6 +398,7 @@ let conteo = {};
 let datosPortada = { negocio: "", bodeguero: "", telCliente: "" };
 let stocksPorCliente = {};
 let clientesRegistrados = [...CLIENTES_INICIALES];
+let stockDesbloqueado = false;
 
 function normalizarClaveCliente(nombre) {
   return String(nombre || "")
@@ -490,6 +492,27 @@ function calcularSugeridoAutomatico(stockMeta, totalUnidades) {
   return Math.max(0, meta - (Number(totalUnidades) || 0));
 }
 
+function alternarBloqueoStock() {
+  if (stockDesbloqueado) {
+    stockDesbloqueado = false;
+    actualizarIndicadorPerfilCliente();
+    renderizarLista();
+    return;
+  }
+
+  const ingreso = prompt("Ingresa el código de seguridad para modificar el Stock de inventario:");
+  if (ingreso === null) return;
+
+  if (String(ingreso).trim() === CLAVE_STOCK_SEGURIDAD) {
+    stockDesbloqueado = true;
+    actualizarIndicadorPerfilCliente();
+    renderizarLista();
+    alert("Stock desbloqueado. Ya puedes asignar o modificar los topes de inventario.");
+  } else {
+    alert("Código incorrecto. El Stock permanece bloqueado.");
+  }
+}
+
 function actualizarIndicadorPerfilCliente() {
   if (!inputNegocio) return;
   let badge = document.getElementById("estadoPerfilStock");
@@ -497,27 +520,44 @@ function actualizarIndicadorPerfilCliente() {
     badge = document.createElement("div");
     badge.id = "estadoPerfilStock";
     badge.style.cssText =
-      "margin-top:6px;padding:6px 10px;border-radius:8px;font-size:12px;background:#eef6ff;color:#14467a;border:1px solid #c6e0fc;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
+      "margin-top:6px;padding:7px 10px;border-radius:8px;font-size:12px;background:#eef6ff;color:#14467a;border:1px solid #c6e0fc;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
     inputNegocio.insertAdjacentElement("afterend", badge);
   }
 
   const nombre = inputNegocio.value.trim();
   const clave = normalizarClaveCliente(nombre);
+  let estadoTexto = "";
+
   if (!clave) {
-    badge.innerHTML = `<span>Stock por cliente: escribe o elige un cliente (${clientesRegistrados.length} registrados) para armar o cargar su stock.</span>`;
-    return;
+    estadoTexto = `Stock por cliente: escribe o elige un cliente (${clientesRegistrados.length} registrados).`;
+  } else {
+    const mapa = stocksPorCliente[clave] || {};
+    const refsConStock = Object.keys(mapa).filter((k) => Number(mapa[k]) > 0).length;
+    const coincideRegistrado = clientesRegistrados.some((c) => normalizarClaveCliente(c) === clave);
+
+    if (refsConStock > 0) {
+      estadoTexto = `<strong>Stock activo:</strong> ${nombre} (${refsConStock} referencias con stock cargado)`;
+    } else if (coincideRegistrado) {
+      estadoTexto = `<strong>Cliente registrado:</strong> ${nombre} — stock sin topes asignados aún.`;
+    } else {
+      estadoTexto = `<strong>Nuevo negocio:</strong> ${nombre}`;
+    }
   }
 
-  const mapa = stocksPorCliente[clave] || {};
-  const refsConStock = Object.keys(mapa).filter((k) => Number(mapa[k]) > 0).length;
-  const coincideRegistrado = clientesRegistrados.some((c) => normalizarClaveCliente(c) === clave);
+  const candadoLabel = stockDesbloqueado ? "Bloquear Stock" : "Desbloquear Stock";
+  const candadoColor = stockDesbloqueado ? "#991b1b" : "#14467a";
 
-  if (refsConStock > 0) {
-    badge.innerHTML = `<span><strong>Stock activo:</strong> ${nombre} (${refsConStock} referencias con stock cargado)</span><button type="button" id="btnRespaldarStocks" style="border:none;background:#14467a;color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;">Respaldar stocks</button>`;
-  } else if (coincideRegistrado) {
-    badge.innerHTML = `<span><strong>Cliente registrado:</strong> ${nombre} — ingresa el <strong>Stock</strong> al tomar el pedido y quedará guardado.</span><button type="button" id="btnRespaldarStocks" style="border:none;background:#14467a;color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;">Respaldar stocks</button>`;
-  } else {
-    badge.innerHTML = `<span><strong>Nuevo negocio:</strong> ${nombre} — al definir su <strong>Stock</strong> quedará guardado para próximas visitas.</span><button type="button" id="btnRespaldarStocks" style="border:none;background:#14467a;color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;">Respaldar stocks</button>`;
+  badge.innerHTML = `
+    <span>${estadoTexto}</span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button type="button" id="btnToggleStock" style="border:none;background:${candadoColor};color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;">${candadoLabel}</button>
+      <button type="button" id="btnRespaldarStocks" style="border:none;background:#1e3a5f;color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;">Respaldar stocks</button>
+    </span>
+  `;
+
+  const btnToggle = document.getElementById("btnToggleStock");
+  if (btnToggle) {
+    btnToggle.addEventListener("click", alternarBloqueoStock);
   }
 
   const btnRespaldo = document.getElementById("btnRespaldarStocks");
@@ -682,6 +722,10 @@ function renderizarLista() {
     }
 
     const activa = totalUnidadesFila > 0 || sugeridoVisible > 0 || stockMeta > 0;
+    const atributoBloqueoStock = stockDesbloqueado ? "" : "disabled";
+    const estiloBloqueoStock = stockDesbloqueado
+      ? ""
+      : 'style="background:#f1f5f9;color:#475569;cursor:not-allowed;"';
 
     const card = document.createElement("article");
     card.className = "prod-card" + (activa ? " con-stock" : "");
@@ -726,7 +770,7 @@ function renderizarLista() {
           <strong id="total-${prod.codigo}">${totalUnidadesFila}</strong>
         </div>
         <div class="input-box stock-box">
-          <label for="stock-${prod.codigo}">Stock</label>
+          <label for="stock-${prod.codigo}">Stock ${stockDesbloqueado ? "" : "🔒"}</label>
           <input
             type="number"
             min="0"
@@ -737,6 +781,8 @@ function renderizarLista() {
             data-tipo="stock"
             value="${stockMeta || ""}"
             placeholder="0"
+            ${atributoBloqueoStock}
+            ${estiloBloqueoStock}
           />
         </div>
         <div class="input-box sugerido-box">
@@ -1036,6 +1082,11 @@ listaInventario.addEventListener("input", (e) => {
   if (!prod) return;
 
   if (esStock) {
+    if (!stockDesbloqueado) {
+      e.target.value = obtenerStockConfigurado(codigo) || "";
+      return;
+    }
+
     if (!inputNegocio || !inputNegocio.value.trim()) {
       alert("Primero escribe o selecciona el nombre del negocio para guardar su Stock.");
       e.target.value = "";
