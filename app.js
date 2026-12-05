@@ -489,7 +489,45 @@ function establecerStockConfigurado(codigo, valorStock) {
 function calcularSugeridoAutomatico(stockMeta, totalUnidades) {
   const meta = Math.max(0, Number(stockMeta) || 0);
   if (meta <= 0) return 0;
-  return Math.max(0, meta - (Number(totalUnidades) || 0));
+  return meta - (Number(totalUnidades) || 0);
+}
+
+function formatearSugeridoConSigno(valor) {
+  const num = Number(valor) || 0;
+  if (num > 0) return `+${num}`;
+  return String(num);
+}
+
+function parsearNumeroConSigno(raw) {
+  const limpio = String(raw ?? "").trim().replace(/\s+/g, "");
+  if (!limpio || limpio === "+" || limpio === "-") return 0;
+  const parsed = parseInt(limpio, 10);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function aplicarEstiloSemaforoSugerido(inputEl, valorSugerido) {
+  if (!inputEl) return;
+  const num = Number(valorSugerido) || 0;
+
+  if (num > 0) {
+    inputEl.value = `+${num}`;
+    inputEl.style.color = "#15803d";
+    inputEl.style.background = "#f0fdf4";
+    inputEl.style.borderColor = "#16a34a";
+    inputEl.style.fontWeight = "700";
+  } else if (num < 0) {
+    inputEl.value = String(num);
+    inputEl.style.color = "#b91c1c";
+    inputEl.style.background = "#fef2f2";
+    inputEl.style.borderColor = "#dc2626";
+    inputEl.style.fontWeight = "700";
+  } else {
+    inputEl.value = "0";
+    inputEl.style.color = "";
+    inputEl.style.background = "";
+    inputEl.style.borderColor = "";
+    inputEl.style.fontWeight = "";
+  }
 }
 
 function aplicarEstadoBloqueoEnInputsStock() {
@@ -763,7 +801,7 @@ function obtenerCantidad(codigo) {
 }
 
 function tieneActividad(cant, stockMeta = 0) {
-  return cant.pacas > 0 || cant.unidades > 0 || cant.sugerido > 0 || stockMeta > 0;
+  return cant.pacas > 0 || cant.unidades > 0 || cant.sugerido !== 0 || stockMeta > 0;
 }
 
 function obtenerItemsActivos() {
@@ -772,7 +810,7 @@ function obtenerItemsActivos() {
     const { pacas, unidades, sugerido } = obtenerCantidad(prod.codigo);
     const stockMeta = obtenerStockConfigurado(prod.codigo);
     const totalUnidades = pacas * prod.embalaje + unidades;
-    if (pacas > 0 || unidades > 0 || sugerido > 0) {
+    if (pacas > 0 || unidades > 0 || sugerido !== 0) {
       items.push({
         ...prod,
         pacas,
@@ -818,7 +856,7 @@ function renderizarLista() {
       sugeridoVisible = calcularSugeridoAutomatico(stockMeta, totalUnidadesFila);
     }
 
-    const activa = totalUnidadesFila > 0 || sugeridoVisible > 0 || stockMeta > 0;
+    const activa = totalUnidadesFila > 0 || sugeridoVisible !== 0 || stockMeta > 0;
     const atributoBloqueoStock = stockDesbloqueado ? "" : "disabled readonly";
 
     const card = document.createElement("article");
@@ -881,14 +919,13 @@ function renderizarLista() {
         <div class="input-box sugerido-box">
           <label for="sug-${prod.codigo}">Sugerido</label>
           <input
-            type="number"
-            min="0"
-            inputmode="numeric"
+            type="text"
+            inputmode="tel"
             id="sug-${prod.codigo}"
             class="sug-input"
             data-codigo="${prod.codigo}"
             data-tipo="sugerido"
-            value="${sugeridoVisible || ""}"
+            value="${formatearSugeridoConSigno(sugeridoVisible)}"
             placeholder="0"
           />
         </div>
@@ -896,6 +933,8 @@ function renderizarLista() {
     `;
 
     listaInventario.appendChild(card);
+    const inputSugCreado = card.querySelector(`#sug-${prod.codigo}`);
+    aplicarEstiloSemaforoSugerido(inputSugCreado, sugeridoVisible);
   });
 
   aplicarEstadoBloqueoEnInputsStock();
@@ -922,7 +961,7 @@ function actualizarTotalesGlobales() {
   if (elRef) elRef.textContent = activos.length;
   if (elPac) elPac.textContent = globalPacas;
   if (elUni) elUni.textContent = globalUnidades;
-  if (elSug) elSug.textContent = globalSugerido;
+  if (elSug) elSug.textContent = formatearSugeridoConSigno(globalSugerido);
 }
 
 function construirFragmentosWhatsapp(esParaCliente) {
@@ -946,7 +985,8 @@ function construirFragmentosWhatsapp(esParaCliente) {
     totalSueltas += item.unidades;
     totalGeneralUnidades += item.totalUnidades;
     totalSugerido += item.sugerido;
-    return `• ${item.nombre}\n  Inv: ${item.pacas} cajas + ${item.unidades} unid = *${item.totalUnidades} unid.* | *Sugerido: ${item.sugerido}*`;
+    const sugTexto = formatearSugeridoConSigno(item.sugerido);
+    return `• ${item.nombre}\n  Inv: ${item.pacas} cajas + ${item.unidades} unid = *${item.totalUnidades} unid.* | *Sugerido: ${sugTexto}*`;
   });
 
   const titulo = esParaCliente
@@ -969,7 +1009,7 @@ function construirFragmentosWhatsapp(esParaCliente) {
     `*Total Pacas/Cajas:* ${totalPacas}`,
     `*Total Unidades sueltas:* ${totalSueltas}`,
     `*TOTAL INVENTARIO UNID.:* *${totalGeneralUnidades}*`,
-    `*TOTAL SUGERIDO:* ${totalSugerido}`
+    `*TOTAL SUGERIDO:* ${formatearSugeridoConSigno(totalSugerido)}`
   ].join("\n");
 
   const gruposLineas = [];
@@ -1123,7 +1163,7 @@ function exportarAExcel() {
       escaparCsv(item.unidades),
       escaparCsv(item.totalUnidades),
       escaparCsv(item.stockMeta),
-      escaparCsv(item.sugerido)
+      escaparCsv(formatearSugeridoConSigno(item.sugerido))
     ]);
   });
 
@@ -1137,7 +1177,7 @@ function exportarAExcel() {
     escaparCsv(totalSueltas),
     escaparCsv(totalGeneral),
     escaparCsv(""),
-    escaparCsv(totalSugerido)
+    escaparCsv(formatearSugeridoConSigno(totalSugerido))
   ]);
 
   const csvContenido = "\uFEFF" + filas.map((r) => r.join(";")).join("\r\n");
@@ -1171,11 +1211,11 @@ listaInventario.addEventListener("input", (e) => {
   if (!esQty && !esStock && !esSug) return;
 
   const codigo = e.target.dataset.codigo;
-  const valor = Math.max(0, parseInt(e.target.value, 10) || 0);
   const prod = catalogoProductos.find((p) => p.codigo === codigo);
   if (!prod) return;
 
   if (esStock) {
+    const valor = Math.max(0, parseInt(e.target.value, 10) || 0);
     if (!stockDesbloqueado) {
       e.target.value = obtenerStockConfigurado(codigo) || "";
       return;
@@ -1202,30 +1242,39 @@ listaInventario.addEventListener("input", (e) => {
         sugerido: nuevoSug,
         sugeridoManual: false
       };
-      if (inputSug) inputSug.value = nuevoSug || "";
+      aplicarEstiloSemaforoSugerido(inputSug, nuevoSug);
     } else if (conteo[codigo]) {
       conteo[codigo].sugeridoManual = false;
+      conteo[codigo].sugerido = 0;
+      aplicarEstiloSemaforoSugerido(inputSug, 0);
     }
 
     guardarEstado();
     const tarjeta = e.target.closest(".prod-card");
     const sugActual = conteo[codigo] ? conteo[codigo].sugerido : 0;
     if (tarjeta) {
-      tarjeta.classList.toggle("con-stock", totalFila > 0 || sugActual > 0 || valor > 0);
+      tarjeta.classList.toggle("con-stock", totalFila > 0 || sugActual !== 0 || valor > 0);
     }
     actualizarTotalesGlobales();
     return;
   }
 
-  const tipo = e.target.dataset.tipo;
   if (!conteo[codigo]) {
     conteo[codigo] = { pacas: 0, unidades: 0, sugerido: 0, sugeridoManual: false };
   }
 
   if (esSug) {
-    conteo[codigo].sugerido = valor;
+    const crudo = String(e.target.value || "").trim();
+    if (crudo === "" || crudo === "+" || crudo === "-") {
+      return;
+    }
+    const valorSug = parsearNumeroConSigno(crudo);
+    conteo[codigo].sugerido = valorSug;
     conteo[codigo].sugeridoManual = true;
+    aplicarEstiloSemaforoSugerido(e.target, valorSug);
   } else {
+    const tipo = e.target.dataset.tipo;
+    const valor = Math.max(0, parseInt(e.target.value, 10) || 0);
     conteo[codigo][tipo] = valor;
     const stockMeta = obtenerStockConfigurado(codigo);
     const totalFila =
@@ -1239,7 +1288,7 @@ listaInventario.addEventListener("input", (e) => {
       const nuevoSug = calcularSugeridoAutomatico(stockMeta, totalFila);
       conteo[codigo].sugerido = nuevoSug;
       const inputSug = document.getElementById(`sug-${codigo}`);
-      if (inputSug) inputSug.value = nuevoSug || "";
+      aplicarEstiloSemaforoSugerido(inputSug, nuevoSug);
     }
   }
 
@@ -1254,11 +1303,18 @@ listaInventario.addEventListener("input", (e) => {
   const totalFila = actual.pacas * prod.embalaje + actual.unidades;
   const tarjeta = e.target.closest(".prod-card");
   if (tarjeta) {
-    tarjeta.classList.toggle("con-stock", totalFila > 0 || actual.sugerido > 0 || stockMeta > 0);
+    tarjeta.classList.toggle("con-stock", totalFila > 0 || actual.sugerido !== 0 || stockMeta > 0);
   }
 
   actualizarTotalesGlobales();
 });
+
+listaInventario.addEventListener("blur", (e) => {
+  if (!e.target.classList.contains("sug-input")) return;
+  const codigo = e.target.dataset.codigo;
+  const actual = obtenerCantidad(codigo);
+  aplicarEstiloSemaforoSugerido(e.target, actual.sugerido);
+}, true);
 
 if (buscador) buscador.addEventListener("input", renderizarLista);
 if (filtroCategoria) filtroCategoria.addEventListener("change", renderizarLista);
