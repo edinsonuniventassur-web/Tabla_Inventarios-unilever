@@ -492,7 +492,32 @@ function calcularSugeridoAutomatico(stockMeta, totalUnidades) {
   return Math.max(0, meta - (Number(totalUnidades) || 0));
 }
 
-function alternarBloqueoStock() {
+function aplicarEstadoBloqueoEnInputsStock() {
+  const inputsStock = document.querySelectorAll(".stock-input");
+  inputsStock.forEach((inp) => {
+    inp.disabled = !stockDesbloqueado;
+    inp.readOnly = !stockDesbloqueado;
+    if (stockDesbloqueado) {
+      inp.style.background = "#ffffff";
+      inp.style.color = "#0f172a";
+      inp.style.cursor = "text";
+      inp.style.borderColor = "#14467a";
+    } else {
+      inp.style.background = "#f1f5f9";
+      inp.style.color = "#475569";
+      inp.style.cursor = "not-allowed";
+      inp.style.borderColor = "";
+    }
+  });
+
+  const btnFijo = document.getElementById("btnSeguridadStockFijo");
+  if (btnFijo) {
+    btnFijo.textContent = stockDesbloqueado ? "Bloquear Stock" : "Desbloquear Stock";
+    btnFijo.style.background = stockDesbloqueado ? "#991b1b" : "#14467a";
+  }
+}
+
+function abrirModalClaveStock() {
   if (stockDesbloqueado) {
     stockDesbloqueado = false;
     actualizarIndicadorPerfilCliente();
@@ -500,21 +525,91 @@ function alternarBloqueoStock() {
     return;
   }
 
-  const ingreso = prompt("Ingresa el código de seguridad para modificar el Stock de inventario:");
-  if (ingreso === null) return;
+  let modal = document.getElementById("modalClaveStock");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "modalClaveStock";
+    modal.style.cssText =
+      "position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;";
 
-  if (String(ingreso).trim() === CLAVE_STOCK_SEGURIDAD) {
-    stockDesbloqueado = true;
-    actualizarIndicadorPerfilCliente();
-    renderizarLista();
-    alert("Stock desbloqueado. Ya puedes asignar o modificar los topes de inventario.");
+    modal.innerHTML = `
+      <div style="background:#ffffff;color:#0f172a;width:100%;max-width:340px;border-radius:14px;padding:18px;box-shadow:0 12px 30px rgba(0,0,0,0.35);">
+        <h3 style="margin:0 0 8px 0;font-size:16px;color:#14467a;">Clave de Stock de Inventario</h3>
+        <p style="margin:0 0 12px 0;font-size:13px;color:#475569;">Ingresa el código de seguridad para modificar los topes de Stock.</p>
+        <input
+          type="password"
+          inputmode="numeric"
+          id="inputClaveStockModal"
+          placeholder="Código de seguridad"
+          style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;margin-bottom:12px;"
+        />
+        <div id="errorClaveStockModal" style="color:#b91c1c;font-size:12px;min-height:16px;margin-bottom:8px;"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" id="btnCancelarClaveStock" style="padding:8px 14px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:8px;font-size:13px;cursor:pointer;">Cancelar</button>
+          <button type="button" id="btnConfirmarClaveStock" style="padding:8px 14px;border:none;background:#14467a;color:#ffffff;border-radius:8px;font-size:13px;font-weight:bold;cursor:pointer;">Desbloquear</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const cerrar = () => {
+      modal.style.display = "none";
+      const errEl = document.getElementById("errorClaveStockModal");
+      if (errEl) errEl.textContent = "";
+    };
+
+    const validar = () => {
+      const inp = document.getElementById("inputClaveStockModal");
+      const errEl = document.getElementById("errorClaveStockModal");
+      const valorIngresado = inp ? String(inp.value).trim() : "";
+      if (valorIngresado === CLAVE_STOCK_SEGURIDAD) {
+        stockDesbloqueado = true;
+        cerrar();
+        actualizarIndicadorPerfilCliente();
+        renderizarLista();
+      } else if (errEl) {
+        errEl.textContent = "Código incorrecto. Intenta de nuevo.";
+      }
+    };
+
+    document.getElementById("btnCancelarClaveStock").addEventListener("click", cerrar);
+    document.getElementById("btnConfirmarClaveStock").addEventListener("click", validar);
+    document.getElementById("inputClaveStockModal").addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") validar();
+    });
+  }
+
+  const inpClave = document.getElementById("inputClaveStockModal");
+  const errClave = document.getElementById("errorClaveStockModal");
+  if (errClave) errClave.textContent = "";
+  if (inpClave) {
+    inpClave.value = "";
+    modal.style.display = "flex";
+    setTimeout(() => inpClave.focus(), 50);
   } else {
-    alert("Código incorrecto. El Stock permanece bloqueado.");
+    modal.style.display = "flex";
   }
 }
 
+function crearBotonSeguridadFijo() {
+  if (document.getElementById("btnSeguridadStockFijo")) return;
+  const btn = document.createElement("button");
+  btn.id = "btnSeguridadStockFijo";
+  btn.type = "button";
+  btn.textContent = stockDesbloqueado ? "Bloquear Stock" : "Desbloquear Stock";
+  btn.style.cssText =
+    "position:fixed;bottom:14px;right:14px;z-index:9998;padding:10px 14px;border:none;border-radius:10px;background:#14467a;color:#ffffff;font-weight:bold;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,0.28);cursor:pointer;";
+  btn.addEventListener("click", abrirModalClaveStock);
+  document.body.appendChild(btn);
+}
+
 function actualizarIndicadorPerfilCliente() {
-  if (!inputNegocio) return;
+  crearBotonSeguridadFijo();
+  if (!inputNegocio) {
+    aplicarEstadoBloqueoEnInputsStock();
+    return;
+  }
+
   let badge = document.getElementById("estadoPerfilStock");
   if (!badge) {
     badge = document.createElement("div");
@@ -557,13 +652,15 @@ function actualizarIndicadorPerfilCliente() {
 
   const btnToggle = document.getElementById("btnToggleStock");
   if (btnToggle) {
-    btnToggle.addEventListener("click", alternarBloqueoStock);
+    btnToggle.addEventListener("click", abrirModalClaveStock);
   }
 
   const btnRespaldo = document.getElementById("btnRespaldarStocks");
   if (btnRespaldo) {
     btnRespaldo.addEventListener("click", respaldarStocksClientes);
   }
+
+  aplicarEstadoBloqueoEnInputsStock();
 }
 
 function respaldarStocksClientes() {
@@ -722,10 +819,7 @@ function renderizarLista() {
     }
 
     const activa = totalUnidadesFila > 0 || sugeridoVisible > 0 || stockMeta > 0;
-    const atributoBloqueoStock = stockDesbloqueado ? "" : "disabled";
-    const estiloBloqueoStock = stockDesbloqueado
-      ? ""
-      : 'style="background:#f1f5f9;color:#475569;cursor:not-allowed;"';
+    const atributoBloqueoStock = stockDesbloqueado ? "" : "disabled readonly";
 
     const card = document.createElement("article");
     card.className = "prod-card" + (activa ? " con-stock" : "");
@@ -782,7 +876,6 @@ function renderizarLista() {
             value="${stockMeta || ""}"
             placeholder="0"
             ${atributoBloqueoStock}
-            ${estiloBloqueoStock}
           />
         </div>
         <div class="input-box sugerido-box">
@@ -805,6 +898,7 @@ function renderizarLista() {
     listaInventario.appendChild(card);
   });
 
+  aplicarEstadoBloqueoEnInputsStock();
   actualizarTotalesGlobales();
 }
 
